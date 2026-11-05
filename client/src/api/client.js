@@ -10,7 +10,7 @@ const api = axios.create({ baseURL: `${SERVER_URL}/api`, timeout: 30000 });
  * asleep / unreachable - the last saved copy is returned instead, flagged with `cached: true`, so every
  * page (dose log, reports, care circle, notifications, library...) still opens offline. */
 const PREFIX = 'cs_cache_';
-const MAX_ENTRY = 600 * 1024; // do not cache a single huge response
+const MAX_ENTRY = 600 * 1024; // do not cache a single huge response (600 KB)
 const NO_CACHE = ['/auth/', '/admin/', '/users/export'];
 
 const cacheKey = (config) => {

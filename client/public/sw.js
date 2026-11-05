@@ -103,7 +103,8 @@ const toUTC = (s) => {
 };
 
 // A reminder notification must not sit in the tray forever if nobody reacts to it.
-const NOTIFICATION_LIFETIME_MS = 10 * 60 * 1000;
+const NOTIFICATION_LIFETIME_MS = 10 * 60 * 1000; // 10 minutes
+
 async function closeOldNotifications() {
   try {
     const list = await self.registration.getNotifications();
