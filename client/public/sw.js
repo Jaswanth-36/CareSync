@@ -1,23 +1,16 @@
-/* CareSync service worker
- * 1) Offline app shell: the app opens and works without a network.
- * 2) Background reminders: today's schedule is stored on the device (IndexedDB)
- *    and checked here so a notification can fire even if the tab is closed
- *    (as long as the browser keeps the worker alive - see README for limits).
- */
-const CACHE = 'caresync-shell-v5';
+/* CareSync service worker */
+const CACHE = 'caresync-shell-v6';
 const SHELL = ['/', '/index.html', '/favicon.svg', '/manifest.webmanifest', '/icon-192.png'];
 
-// Cache the app shell AND the hashed JS/CSS files the shell points to. Without the second part, the very
-// first visit leaves the bundles uncached (they loaded before this worker took over) and the app opens blank
-// when reopened offline.
 async function precache() {
   const cache = await caches.open(CACHE);
   await Promise.allSettled(SHELL.map((u) => cache.add(u)));
   try {
-    const html = await (await fetch('/index.html', { cache: 'no-store' })).text();
+    const res = await fetch('/index.html', { cache: 'no-store' });
+    const html = await res.text();
     const assets = [...new Set((html.match(/(?:src|href)="(\/[^"]+\.(?:js|css|woff2?|png|svg))"/g) || []).map((m) => m.slice(m.indexOf('"') + 1, -1)))];
     await Promise.allSettled(assets.map((u) => cache.add(u)));
-  } catch (e) { /* offline during install: the shell above is still cached */ }
+  } catch (e) { /* offline fallback */ }
 }
 
 self.addEventListener('install', (e) => {
@@ -36,16 +29,16 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
+  
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api') || url.pathname.startsWith('/socket.io')) return;
 
   if (req.mode === 'navigate') {
-    // Network first, fall back to the cached shell when offline (SPA routing).
     e.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('/index.html', copy));
+          const clone = res.clone();
+          caches.open(CACHE).then((c) => c.put('/index.html', clone));
           return res;
         })
         .catch(() => caches.match('/index.html'))
@@ -53,16 +46,18 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Static assets: stale-while-revalidate.
   e.respondWith(
     caches.match(req).then((cached) => {
-      const network = fetch(req)
+      const fetchPromise = fetch(req)
         .then((res) => {
-          if (res.ok) caches.open(CACHE).then((c) => c.put(req, res.clone()));
+          if (res && res.status === 200 && res.type === 'basic') {
+            const clone = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, clone));
+          }
           return res;
         })
         .catch(() => cached);
-      return cached || network;
+      return cached || fetchPromise;
     })
   );
 });
@@ -102,8 +97,7 @@ const toUTC = (s) => {
   return Date.UTC(y, m - 1, d);
 };
 
-// A reminder notification must not sit in the tray forever if nobody reacts to it.
-const NOTIFICATION_LIFETIME_MS = 10 * 60 * 1000; // 10 minutes
+const NOTIFICATION_LIFETIME_MS = 10 * 60 * 1000;
 
 async function closeOldNotifications() {
   try {
@@ -111,7 +105,7 @@ async function closeOldNotifications() {
     list.forEach((n) => {
       if (Date.now() - (n.timestamp || 0) > NOTIFICATION_LIFETIME_MS) n.close();
     });
-  } catch (e) { /* not supported */ }
+  } catch (e) {}
 }
 
 async function checkReminders() {
@@ -138,7 +132,6 @@ async function checkReminders() {
     fired[key] = 1;
     changed = true;
 
-    // If the app is open and visible it rings in-page; avoid a duplicate notification.
     const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     if (clientsList.some((c) => c.visibilityState === 'visible')) continue;
 
@@ -148,7 +141,7 @@ async function checkReminders() {
       badge: '/icon-192.png',
       tag: key,
       renotify: true,
-      requireInteraction: true, // stays until tapped, but closeOldNotifications() removes it after 10 minutes
+      requireInteraction: true,
       vibrate: [300, 150, 300, 150, 600],
       data: { url: '/' },
     });
