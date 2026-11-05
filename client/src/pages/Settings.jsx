@@ -39,8 +39,6 @@ function ProfileCard() {
 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
-  // Only validate the username when it was changed (older accounts may have a shorter one).
-  // Name and username are only validated when changed (older accounts may have a shorter one).
   const nErr = form.name.trim() !== user.name ? nameError(form.name) : '';
   const uErr = form.username !== user.username ? usernameError(form.username) : '';
   const pErr = phoneError(form.phone);
@@ -54,7 +52,7 @@ function ProfileCard() {
     if (!f) return;
     if (!f.type.startsWith('image/')) return toast('Please choose an image file', 'error');
     if (f.size > MAX_PHOTO) return toast('Image must be 5MB or smaller', 'error');
-    setCropSrc(URL.createObjectURL(f)); // opens the crop dialog; the photo is only kept after "Use photo"
+    setCropSrc(URL.createObjectURL(f)); // opens the crop dialog for zooming and moving
   };
 
   const closeCrop = () => {
@@ -63,7 +61,8 @@ function ProfileCard() {
   };
 
   const cropped = (blob) => {
-    setFile(new File([blob], 'avatar.jpg', { type: 'image/jpeg' }));
+    const croppedFile = new File([blob], 'avatar.jpg', { type: 'image/jpeg' });
+    setFile(croppedFile);
     setRemovePhoto(false);
     setPreview(URL.createObjectURL(blob));
     closeCrop();
@@ -96,14 +95,22 @@ function ProfileCard() {
     }
   };
 
-  const shownUser = removePhoto ? { ...user, avatar: '' } : preview ? { ...user, avatar: preview } : user;
+  const shownUser = removePhoto ? { ...user, avatar: '' } : user;
 
   return (
     <>
     <form className="card form" onSubmit={save} noValidate>
       <h3>Profile</h3>
-      <div className="avatar-edit">
-        <Avatar user={shownUser} size={72} />
+      <div className="avatar-edit" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+        {preview ? (
+          <img
+            src={preview}
+            alt="Preview"
+            style={{ width: 72, height: 72, borderRadius: '50%', objectFit: 'cover' }}
+          />
+        ) : (
+          <Avatar user={shownUser} size={72} />
+        )}
         <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={pickPhoto} />
         <div className="row gap wrap">
           <button type="button" className="btn soft sm" onClick={() => fileRef.current?.click()}>{user.avatar || preview ? 'Change photo' : 'Add photo'}</button>
@@ -111,9 +118,7 @@ function ProfileCard() {
             <button type="button" className="btn ghost sm" onClick={() => { setFile(null); setPreview(''); setRemovePhoto(!!user.avatar); }}>Remove</button>
           )}
         </div>
-        <small className="muted">JPG, PNG, WEBP or GIF, up to 5MB. You can zoom and move the photo before saving.</small>
       </div>
-
       <label>Full name
         <input className={`input ${nErr ? 'invalid' : ''}`} value={form.name} maxLength={60} onChange={set('name')} aria-invalid={!!nErr} required />
         <small className={nErr ? 'error' : 'muted'}>{nErr || 'At least 3 letters.'}</small>
