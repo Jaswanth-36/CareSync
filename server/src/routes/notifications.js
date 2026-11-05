@@ -8,5 +8,4 @@ router.get('/unread-count', c.unreadCount);
 router.patch('/read-all', c.readAll);
 
 router.delete('/', c.remove);
-
 module.exports = router;
