@@ -1,0 +1,8 @@
+{
+  "appId": "com.caresync.app",
+  "appName": "CareSync",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}

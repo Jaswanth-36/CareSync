@@ -7,3 +7,22 @@ build/
 .DS_Store
 server/uploads/*
 !server/uploads/.gitkeep
+# Android / Gradle build files
+.gradle/
+build/
+app/build/
+*.apk
+*.aab
+*.ap_
+
+# Android Studio local configs
+.idea/
+.navigation/
+captures/
+*.iml
+.cxx/
+local.properties
+
+# Keystore files (NEVER commit security keys)
+*.jks
+*.keystore

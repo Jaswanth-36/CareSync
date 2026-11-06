@@ -1,10 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { LocalNotifications } from '@capacitor/local-notifications';
 import api, { errMsg, isUnreachable } from '../api/client';
 import { useAuth } from './AuthContext';
 import { useUI } from './UIContext';
 import useAlarmSound from '../hooks/useAlarmSound';
 import { ALARM, createAlarmEngine } from '../utils/alarmEngine';
 import { hhmm, isScheduledOn, localISO, readJSON } from '../utils/dates';
+import { syncNativeAlarms } from '../utils/alarms';
 
 const MedicineContext = createContext(null);
 export const useMedicines = () => useContext(MedicineContext);
@@ -71,6 +74,11 @@ export function MedicineProvider({ children }) {
     statsRef.current = stats;
     if (uid) localStorage.setItem(`cs_stats_${uid}`, JSON.stringify(stats));
   }, [stats, uid]);
+
+  // Keep the phone's own alarms in step with the medicine list (Android app only; does nothing on the web)
+  useEffect(() => {
+    syncNativeAlarms(uid ? medicines : [], stats.today);
+  }, [medicines, stats.today, uid]);
 
   /* ---------- offline outbox ----------
    * Everything done without a connection (dose taken / skipped, medicine added / removed / refilled) is applied
@@ -256,6 +264,15 @@ export function MedicineProvider({ children }) {
     });
     engineRef.current = engine;
 
+    // Android app: tapping the phone's alarm notification opens the same ringing screen
+    let tapListener;
+    if (Capacitor.isNativePlatform()) {
+      LocalNotifications.addListener('localNotificationActionPerformed', (e) => {
+        const med = medsRef.current.find((m) => m._id === e.notification?.extra?.medId);
+        if (med && !statsRef.current.today?.[med._id]) engine.trigger(med, 1);
+      }).then((l) => { tapListener = l; });
+    }
+
     const checkSchedule = () => {
       const now = new Date();
       const today = localISO(now);
@@ -292,6 +309,7 @@ export function MedicineProvider({ children }) {
     return () => {
       clearInterval(id);
       document.removeEventListener('visibilitychange', onVisible);
+      tapListener?.remove();
       h().sound.stop();
       engineRef.current = null;
     };
