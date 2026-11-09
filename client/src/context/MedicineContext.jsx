@@ -7,7 +7,7 @@ import { useUI } from './UIContext';
 import useAlarmSound from '../hooks/useAlarmSound';
 import { ALARM, createAlarmEngine } from '../utils/alarmEngine';
 import { hhmm, isScheduledOn, localISO, readJSON } from '../utils/dates';
-import { syncNativeAlarms } from '../utils/alarms';
+import { syncNativeAlarms, takeNativeResponses } from '../utils/alarms';
 
 const MedicineContext = createContext(null);
 export const useMedicines = () => useContext(MedicineContext);
@@ -190,7 +190,7 @@ export function MedicineProvider({ children }) {
         setMedicines((prev) => prev.map((m) => (m._id === med._id ? { ...m, stockCount: Math.max(0, m.stockCount - 1) } : m)));
       }
       if (action !== 'Snoozed') setStats((st) => bumpStats(st, med._id, action, auto));
-      const timestamp = new Date().toISOString();
+            const timestamp = opts.at || new Date().toISOString();
       try {
         if (readQueue().length || String(med._id).startsWith('tmp_')) throw Object.assign(new Error('queued'), { queued: true });
         await api.post(`/medicines/${med._id}/dose`, { action, timestamp, auto });
@@ -214,6 +214,21 @@ export function MedicineProvider({ children }) {
   const handlers = useRef({});
   handlers.current = { logDose, toast, sound };
 
+  // Android app: pick up answers given on the phone's alarm screen while the app was closed
+  useEffect(() => {
+    if (!uid) return undefined;
+    const collect = async () => {
+      const list = await takeNativeResponses();
+      list.forEach((r) => {
+        const med = medsRef.current.find((m) => m._id === r.medId);
+        if (med) handlers.current.logDose(med, r.action, { auto: !!r.auto, at: new Date(r.at).toISOString() });
+      });
+    };
+    collect();
+    const onVisible = () => { if (document.visibilityState === 'visible') collect(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [uid]);
   const closeNotification = (medId) => {
     navigator.serviceWorker?.ready
       .then((reg) => reg.getNotifications())
