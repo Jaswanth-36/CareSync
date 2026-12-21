@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { UIProvider } from './context/UIContext';
@@ -17,7 +16,6 @@ import Notifications from './pages/Notifications';
 import Settings from './pages/Settings';
 import AlarmModal from './components/AlarmModal';
 import { AdminActivity, AdminOverview, AdminShell, AdminUsers } from './pages/Admin';
-import { initAlarms } from './utils/alarms';
 
 function Splash() {
   return (
@@ -54,11 +52,6 @@ function GuestOnly({ children }) {
 }
 
 export default function App() {
-  // Android app: ask for notification permission and set up the alarm channel (does nothing on the website)
-  useEffect(() => {
-    initAlarms().catch(console.error);
-  }, []);
-
   return (
     <UIProvider>
       <AuthProvider>
