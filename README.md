@@ -5,6 +5,10 @@
 CareSync helps a person take their medicines on time, gives their family and doctors a *consent-based* view of how
 it is going, and produces a one-page adherence report for appointments.
 
+**Live app:** https://care-sync-woad.vercel.app
+
+CareSync is a web app (installable as a PWA). The separate Android app has been removed.
+
 > **v4** adds an Admin portal, alarms that stop on their own, PDF downloads, a clearer health profile and an improved Care Circle (see *What's new in v4*).
 >
 > v3 replaces the old Instagram-style social layer (posts, likes, followers, public Explore) with professional,
@@ -127,6 +131,14 @@ caresync/
         └── utils/          # socket, notify, mailer, serializers, adherence calculator
 ```
 
+## Main files
+
+| File | Purpose |
+| --- | --- |
+| `server/server.js` | Starts the API |
+| `client/src/main.jsx` | Starts the React app |
+| `client/src/App.jsx` | Pages and routes |
+
 ## Run it locally
 
 **Requirements:** Node 20+ and a MongoDB database (local or MongoDB Atlas).
@@ -136,13 +148,13 @@ npm run install:all                 # install root + server + client
 
 cd server
 cp .env.example .env                # Windows: copy .env.example .env
-#   -> set MONGO_URI and JWT_SECRET in server/.env
+#   -> set MONGO_URI and JWT_SECRET in server/.env (ADMIN_EMAIL and ADMIN_PASSWORD for an admin)
 
 cd ../client
 cp .env.example .env                # optional (default API is http://localhost:5000)
 
 cd ..
-npm run seed                        # optional demo data
+npm run seed                        # optional demo data (local test database only)
 npm run dev                         # web: http://localhost:5173   api: http://localhost:5000
 ```
 
@@ -215,8 +227,7 @@ Socket.io event (server -> client): `notification`.
 
 ## Important notes
 
-* **Alarms when the app is closed.** The unanswered-alarm escalation (3 rings, then "No response") runs while the app is open; if the device was asleep and the timer fires late, the alarm is dropped without marking the dose missed.
-* **Alarms when the app is closed (continued).** The service worker can show notifications, but browsers may sleep it (especially iOS Safari). The in-app alarm is reliable while the app is open or installed. For guaranteed closed-app alarms add server-sent Web Push or wrap the app natively.
+* **Alarms need the app open.** The ringing alarm and its escalation (3 rings, then "No response") run only while the app is open. If the device was asleep and the timer fires late, the alarm is dropped without marking the dose missed. The service worker can show notifications, but browsers may put it to sleep, so closed-app reminders are not guaranteed.
 * **Adherence** is `Taken / (Taken + Skipped)` from what the user recorded. It does not detect doses that were never logged.
-* **Suggested next steps for production:** Web Push and server-side escalation for when the app is fully closed, audit log of who viewed a patient, email verification, 2FA, and clinical review of the Health Library content.
+* **Suggested next steps for production:** Web Push and server-side escalation for when the app is fully closed, audit log of who viewed a patient, 2FA, and clinical review of the Health Library content.
 * This is a reminder and coordination tool, **not medical advice**.
